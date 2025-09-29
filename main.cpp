@@ -8,12 +8,12 @@
 // - Documentation        https://dearimgui.com/docs (same as your local docs/ folder).
 // - Introduction, links and more at the top of imgui.cpp
 
-
 #include "imgui.h"
 #include "imgui_impl_sdl3.h"
 #include "imgui_impl_wgpu.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <flecs.h>
 #include <SDL3/SDL.h>
 
 // This example can also compile and run with Emscripten! See 'Makefile.emscripten' for details.
@@ -32,25 +32,25 @@
 #endif
 
 // Data
-WGPUInstance             wgpu_instance = nullptr;
-WGPUDevice               wgpu_device   = nullptr;
-WGPUSurface              wgpu_surface  = nullptr;
-WGPUQueue                wgpu_queue    = nullptr;
-WGPUSurfaceConfiguration wgpu_surface_configuration {};
-int                      wgpu_surface_width = 1280;
-int                      wgpu_surface_height = 800;
+WGPUInstance wgpu_instance = nullptr;
+WGPUDevice wgpu_device = nullptr;
+WGPUSurface wgpu_surface = nullptr;
+WGPUQueue wgpu_queue = nullptr;
+WGPUSurfaceConfiguration wgpu_surface_configuration{};
+int wgpu_surface_width = 1280;
+int wgpu_surface_height = 800;
 
 // Forward declarations
-static bool InitWGPU(void* window);
+static bool InitWGPU(void *window);
 
 void ResizeSurface(int width, int height)
 {
-    wgpu_surface_configuration.width  = wgpu_surface_width  = width;
+    wgpu_surface_configuration.width = wgpu_surface_width = width;
     wgpu_surface_configuration.height = wgpu_surface_height = height;
-    wgpuSurfaceConfigure( wgpu_surface, (WGPUSurfaceConfiguration*)&wgpu_surface_configuration );
+    wgpuSurfaceConfigure(wgpu_surface, (WGPUSurfaceConfiguration *)&wgpu_surface_configuration);
 }
 
-static void ReleaseTextureAndConfigureSurface(WGPUTexture& texture, int fb_width, int fb_height)
+static void ReleaseTextureAndConfigureSurface(WGPUTexture &texture, int fb_width, int fb_height)
 {
     if (texture)
         wgpuTextureRelease(texture);
@@ -59,7 +59,7 @@ static void ReleaseTextureAndConfigureSurface(WGPUTexture& texture, int fb_width
 }
 
 // Main code
-int main(int, char**)
+int main(int, char **)
 {
     // Setup SDL
     // [If using SDL_MAIN_USE_CALLBACKS: all code below until the main loop starts would likely be your SDL_AppInit() function]
@@ -72,7 +72,7 @@ int main(int, char**)
     // Create SDL window graphics context
     float main_scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay()); // FIXME-WGPU: Test this?
     SDL_WindowFlags window_flags = SDL_WINDOW_RESIZABLE;
-    SDL_Window* window = SDL_CreateWindow("Dear ImGui SDL3+WebGPU example", wgpu_surface_width, wgpu_surface_height, window_flags);
+    SDL_Window *window = SDL_CreateWindow("Dear ImGui SDL3+WebGPU example", wgpu_surface_width, wgpu_surface_height, window_flags);
     if (window == nullptr)
     {
         printf("Error: SDL_CreateWindow(): %s\n", SDL_GetError());
@@ -85,18 +85,19 @@ int main(int, char**)
     // Setup Dear ImGui context
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
-    ImGuiIO& io = ImGui::GetIO(); (void)io;
-    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;     // Enable Keyboard Controls
-    io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;      // Enable Gamepad Controls
+    ImGuiIO &io = ImGui::GetIO();
+    (void)io;
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard; // Enable Keyboard Controls
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;  // Enable Gamepad Controls
 
     // Setup Dear ImGui style
     ImGui::StyleColorsDark();
-    //ImGui::StyleColorsLight();
+    // ImGui::StyleColorsLight();
 
     // Setup scaling
-    ImGuiStyle& style = ImGui::GetStyle();
-    style.ScaleAllSizes(main_scale);        // Bake a fixed style scale. (until we have a solution for dynamic style scaling, changing this requires resetting Style + calling this again)
-    style.FontScaleDpi = main_scale;        // Set initial font scale. (using io.ConfigDpiScaleFonts=true makes this unnecessary. We leave both here for documentation purpose)
+    ImGuiStyle &style = ImGui::GetStyle();
+    style.ScaleAllSizes(main_scale); // Bake a fixed style scale. (until we have a solution for dynamic style scaling, changing this requires resetting Style + calling this again)
+    style.FontScaleDpi = main_scale; // Set initial font scale. (using io.ConfigDpiScaleFonts=true makes this unnecessary. We leave both here for documentation purpose)
 
     // Setup Platform/Renderer backends
     ImGui_ImplSDL3_InitForOther(window);
@@ -116,21 +117,32 @@ int main(int, char**)
     // - Read 'docs/FONTS.md' for more instructions and details. If you like the default font but want it to scale better, consider using the 'ProggyVector' from the same author!
     // - Remember that in C/C++ if you want to include a backslash \ in a string literal you need to write a double backslash \\ !
     // - Our Emscripten build process allows embedding fonts to be accessible at runtime from the "fonts/" folder. See Makefile.emscripten for details.
-    //style.FontSizeBase = 20.0f;
-    //io.Fonts->AddFontDefault();
+    // style.FontSizeBase = 20.0f;
+    // io.Fonts->AddFontDefault();
 #ifndef IMGUI_DISABLE_FILE_FUNCTIONS
-    //io.Fonts->AddFontFromFileTTF("c:\\Windows\\Fonts\\segoeui.ttf");
-    //io.Fonts->AddFontFromFileTTF("../../misc/fonts/DroidSans.ttf");
-    //io.Fonts->AddFontFromFileTTF("../../misc/fonts/Roboto-Medium.ttf");
-    //io.Fonts->AddFontFromFileTTF("../../misc/fonts/Cousine-Regular.ttf");
-    //ImFont* font = io.Fonts->AddFontFromFileTTF("c:\\Windows\\Fonts\\ArialUni.ttf");
-    //IM_ASSERT(font != nullptr);
+    // io.Fonts->AddFontFromFileTTF("c:\\Windows\\Fonts\\segoeui.ttf");
+    // io.Fonts->AddFontFromFileTTF("../../misc/fonts/DroidSans.ttf");
+    // io.Fonts->AddFontFromFileTTF("../../misc/fonts/Roboto-Medium.ttf");
+    // io.Fonts->AddFontFromFileTTF("../../misc/fonts/Cousine-Regular.ttf");
+    // ImFont* font = io.Fonts->AddFontFromFileTTF("c:\\Windows\\Fonts\\ArialUni.ttf");
+    // IM_ASSERT(font != nullptr);
 #endif
 
     // Our state
     bool show_demo_window = true;
     bool show_another_window = false;
     ImVec4 clear_color = ImVec4(0.45f, 0.55f, 0.60f, 1.00f);
+
+    // Flecs quick validation
+    flecs::world ecs;
+    struct Position
+    {
+        float x;
+        float y;
+    };
+    ecs.entity("SampleEntity").set(Position{10.0f, 20.0f});
+    ecs.each<Position>([](flecs::entity e, Position &pos)
+                       { printf("Flecs entity %s position: %.1f, %.1f\n", e.name().c_str(), pos.x, pos.y); });
 
     // Main loop
     bool done = false;
@@ -194,16 +206,16 @@ int main(int, char**)
             static float f = 0.0f;
             static int counter = 0;
 
-            ImGui::Begin("Hello, world!");                                // Create a window called "Hello, world!" and append into it.
+            ImGui::Begin("Hello, world!"); // Create a window called "Hello, world!" and append into it.
 
-            ImGui::Text("This is some useful text.");                     // Display some text (you can use a format strings too)
-            ImGui::Checkbox("Demo Window", &show_demo_window);            // Edit bools storing our window open/close state
+            ImGui::Text("This is some useful text.");          // Display some text (you can use a format strings too)
+            ImGui::Checkbox("Demo Window", &show_demo_window); // Edit bools storing our window open/close state
             ImGui::Checkbox("Another Window", &show_another_window);
 
-            ImGui::SliderFloat("float", &f, 0.0f, 1.0f);                  // Edit 1 float using a slider from 0.0f to 1.0f
-            ImGui::ColorEdit3("clear color", (float*)&clear_color);       // Edit 3 floats representing a color
+            ImGui::SliderFloat("float", &f, 0.0f, 1.0f);             // Edit 1 float using a slider from 0.0f to 1.0f
+            ImGui::ColorEdit3("clear color", (float *)&clear_color); // Edit 3 floats representing a color
 
-            if (ImGui::Button("Button"))                                  // Buttons return true when clicked (most widgets return true when edited/activated)
+            if (ImGui::Button("Button")) // Buttons return true when clicked (most widgets return true when edited/activated)
                 counter++;
             ImGui::SameLine();
             ImGui::Text("counter = %d", counter);
@@ -215,7 +227,7 @@ int main(int, char**)
         // 3. Show another simple window.
         if (show_another_window)
         {
-            ImGui::Begin("Another Window", &show_another_window);         // Pass a pointer to our bool variable (the window will have a closing button that will clear the bool when clicked)
+            ImGui::Begin("Another Window", &show_another_window); // Pass a pointer to our bool variable (the window will have a closing button that will clear the bool when clicked)
             ImGui::Text("Hello from another window!");
             if (ImGui::Button("Close Me"))
                 show_another_window = false;
@@ -225,35 +237,35 @@ int main(int, char**)
         // Rendering
         ImGui::Render();
 
-        WGPUTextureViewDescriptor viewDescriptor {};
-        viewDescriptor.format          = wgpu_surface_configuration.format;
-        viewDescriptor.dimension       = WGPUTextureViewDimension_2D;
-        viewDescriptor.mipLevelCount   = WGPU_MIP_LEVEL_COUNT_UNDEFINED;
+        WGPUTextureViewDescriptor viewDescriptor{};
+        viewDescriptor.format = wgpu_surface_configuration.format;
+        viewDescriptor.dimension = WGPUTextureViewDimension_2D;
+        viewDescriptor.mipLevelCount = WGPU_MIP_LEVEL_COUNT_UNDEFINED;
         viewDescriptor.arrayLayerCount = WGPU_ARRAY_LAYER_COUNT_UNDEFINED;
-        viewDescriptor.aspect          = WGPUTextureAspect_All;
+        viewDescriptor.aspect = WGPUTextureAspect_All;
 
-        WGPUTextureView textureView    = wgpuTextureCreateView(surfaceTexture.texture, &viewDescriptor);
+        WGPUTextureView textureView = wgpuTextureCreateView(surfaceTexture.texture, &viewDescriptor);
 
-        WGPURenderPassColorAttachment color_attachments {};
+        WGPURenderPassColorAttachment color_attachments{};
         color_attachments.depthSlice = WGPU_DEPTH_SLICE_UNDEFINED;
-        color_attachments.loadOp     = WGPULoadOp_Clear;
-        color_attachments.storeOp    = WGPUStoreOp_Store;
-        color_attachments.clearValue = { clear_color.x * clear_color.w, clear_color.y * clear_color.w, clear_color.z * clear_color.w, clear_color.w };
-        color_attachments.view       = textureView;
+        color_attachments.loadOp = WGPULoadOp_Clear;
+        color_attachments.storeOp = WGPUStoreOp_Store;
+        color_attachments.clearValue = {clear_color.x * clear_color.w, clear_color.y * clear_color.w, clear_color.z * clear_color.w, clear_color.w};
+        color_attachments.view = textureView;
 
-        WGPURenderPassDescriptor render_pass_desc {};
-        render_pass_desc.colorAttachmentCount   = 1;
-        render_pass_desc.colorAttachments       = &color_attachments;
+        WGPURenderPassDescriptor render_pass_desc{};
+        render_pass_desc.colorAttachmentCount = 1;
+        render_pass_desc.colorAttachments = &color_attachments;
         render_pass_desc.depthStencilAttachment = nullptr;
 
-        WGPUCommandEncoderDescriptor enc_desc {};
+        WGPUCommandEncoderDescriptor enc_desc{};
         WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(wgpu_device, &enc_desc);
 
         WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(encoder, &render_pass_desc);
         ImGui_ImplWGPU_RenderDrawData(ImGui::GetDrawData(), pass);
         wgpuRenderPassEncoderEnd(pass);
 
-        WGPUCommandBufferDescriptor cmd_buffer_desc {};
+        WGPUCommandBufferDescriptor cmd_buffer_desc{};
         WGPUCommandBuffer cmd_buffer = wgpuCommandEncoderFinish(encoder, &cmd_buffer_desc);
         wgpuQueueSubmit(wgpu_queue, 1, &cmd_buffer);
 
@@ -292,7 +304,7 @@ int main(int, char**)
 }
 
 #if defined(IMGUI_IMPL_WEBGPU_BACKEND_DAWN)
-static WGPUAdapter GetAdapter(wgpu::Instance& instance)
+static WGPUAdapter GetAdapter(wgpu::Instance &instance)
 {
     wgpu::Adapter acquiredAdapter;
     wgpu::RequestAdapterOptions adapterOptions;
@@ -308,7 +320,7 @@ static WGPUAdapter GetAdapter(wgpu::Instance& instance)
     };
 
     // Synchronously (wait until) acquire Adapter
-    wgpu::Future  waitAdapterFunc { instance.RequestAdapter(&adapterOptions, wgpu::CallbackMode::WaitAnyOnly, onRequestAdapter) };
+    wgpu::Future waitAdapterFunc{instance.RequestAdapter(&adapterOptions, wgpu::CallbackMode::WaitAnyOnly, onRequestAdapter)};
     wgpu::WaitStatus waitStatusAdapter = instance.WaitAny(waitAdapterFunc, UINT64_MAX);
     IM_ASSERT(acquiredAdapter != nullptr && waitStatusAdapter == wgpu::WaitStatus::Success && "Error on Adapter request");
 #ifndef NDEBUG
@@ -317,7 +329,7 @@ static WGPUAdapter GetAdapter(wgpu::Instance& instance)
     return acquiredAdapter.MoveToCHandle();
 }
 
-static WGPUDevice GetDevice(wgpu::Instance &instance, wgpu::Adapter& adapter)
+static WGPUDevice GetDevice(wgpu::Instance &instance, wgpu::Adapter &adapter)
 {
     // Set device callback functions
     wgpu::DeviceDescriptor deviceDesc;
@@ -336,7 +348,7 @@ static WGPUDevice GetDevice(wgpu::Instance &instance, wgpu::Adapter& adapter)
     };
 
     // Synchronously (wait until) get Device
-    wgpu::Future waitDeviceFunc { adapter.RequestDevice(&deviceDesc, wgpu::CallbackMode::WaitAnyOnly, onRequestDevice) };
+    wgpu::Future waitDeviceFunc{adapter.RequestDevice(&deviceDesc, wgpu::CallbackMode::WaitAnyOnly, onRequestDevice)};
     wgpu::WaitStatus waitStatusDevice = instance.WaitAny(waitDeviceFunc, UINT64_MAX);
     IM_ASSERT(acquiredDevice != nullptr && waitStatusDevice == wgpu::WaitStatus::Success && "Error on Device request");
     return acquiredDevice.MoveToCHandle();
@@ -344,20 +356,20 @@ static WGPUDevice GetDevice(wgpu::Instance &instance, wgpu::Adapter& adapter)
 #elif defined(IMGUI_IMPL_WEBGPU_BACKEND_WGPU)
 #ifdef __EMSCRIPTEN__
 // Adapter and device initialization via JS
-EM_ASYNC_JS( void, getAdapterAndDeviceViaJS, (),
-{
-    if (!navigator.gpu)
-        throw Error("WebGPU not supported.");
-    const adapter = await navigator.gpu.requestAdapter();
-    const device = await adapter.requestDevice();
-    Module.preinitializedWebGPUDevice = device;
-} );
+EM_ASYNC_JS(void, getAdapterAndDeviceViaJS, (),
+            {
+                if (!navigator.gpu)
+                    throw Error("WebGPU not supported.");
+                const adapter = await navigator.gpu.requestAdapter();
+                const device = await adapter.requestDevice();
+                Module.preinitializedWebGPUDevice = device;
+            });
 #else // __EMSCRIPTEN__
-static void handle_request_adapter(WGPURequestAdapterStatus status, WGPUAdapter adapter, WGPUStringView message, void* userdata1, void* userdata2)
+static void handle_request_adapter(WGPURequestAdapterStatus status, WGPUAdapter adapter, WGPUStringView message, void *userdata1, void *userdata2)
 {
     if (status == WGPURequestAdapterStatus_Success)
     {
-        WGPUAdapter* extAdapter = (WGPUAdapter*)userdata1;
+        WGPUAdapter *extAdapter = (WGPUAdapter *)userdata1;
         *extAdapter = adapter;
     }
     else
@@ -366,11 +378,11 @@ static void handle_request_adapter(WGPURequestAdapterStatus status, WGPUAdapter 
     }
 }
 
-static void handle_request_device(WGPURequestDeviceStatus status, WGPUDevice device, WGPUStringView message, void* userdata1, void* userdata2)
+static void handle_request_device(WGPURequestDeviceStatus status, WGPUDevice device, WGPUStringView message, void *userdata1, void *userdata2)
 {
     if (status == WGPURequestDeviceStatus_Success)
     {
-        WGPUDevice* extDevice = (WGPUDevice*)userdata1;
+        WGPUDevice *extDevice = (WGPUDevice *)userdata1;
         *extDevice = device;
     }
     else
@@ -379,7 +391,7 @@ static void handle_request_device(WGPURequestDeviceStatus status, WGPUDevice dev
     }
 }
 
-static WGPUAdapter GetAdapter(WGPUInstance& instance)
+static WGPUAdapter GetAdapter(WGPUInstance &instance)
 {
     WGPURequestAdapterOptions adapterOptions = {};
 
@@ -398,7 +410,7 @@ static WGPUAdapter GetAdapter(WGPUInstance& instance)
     return localAdapter;
 }
 
-static WGPUDevice GetDevice(WGPUAdapter& adapter)
+static WGPUDevice GetDevice(WGPUAdapter &adapter)
 {
     static WGPUDevice localDevice;
     WGPURequestDeviceCallbackInfo deviceCallbackInfo = {};
@@ -413,20 +425,21 @@ static WGPUDevice GetDevice(WGPUAdapter& adapter)
 #endif // __EMSCRIPTEN__
 #endif // IMGUI_IMPL_WEBGPU_BACKEND_WGPU
 
-static bool InitWGPU(void* window)
+static bool InitWGPU(void *window)
 {
-    WGPUTextureFormat preferred_fmt = WGPUTextureFormat_Undefined;  // acquired from SurfaceCapabilities
+    WGPUTextureFormat preferred_fmt = WGPUTextureFormat_Undefined; // acquired from SurfaceCapabilities
 
     // Google DAWN backend: Adapter and Device acquisition, Surface creation
 #if defined(IMGUI_IMPL_WEBGPU_BACKEND_DAWN)
-    wgpu::InstanceLimits instanceLimits = {};
-    instanceLimits.timedWaitAnyMaxCount = 1;  // Enable timedWaitAny functionality
-    
     wgpu::InstanceDescriptor instanceDescriptor = {};
-    instanceDescriptor.requiredLimits = &instanceLimits;
+    static constexpr wgpu::InstanceFeatureName requiredInstanceFeatures[] = {
+        wgpu::InstanceFeatureName::TimedWaitAny,
+    };
+    instanceDescriptor.requiredFeatureCount = std::size(requiredInstanceFeatures);
+    instanceDescriptor.requiredFeatures = requiredInstanceFeatures;
     wgpu::Instance instance = wgpu::CreateInstance(&instanceDescriptor);
 
-    wgpu::Adapter adapter { GetAdapter(instance) };
+    wgpu::Adapter adapter{GetAdapter(instance)};
     wgpu_device = GetDevice(instance, adapter);
 
     // Create the surface.
@@ -436,16 +449,16 @@ static bool InitWGPU(void* window)
 
     wgpu::SurfaceDescriptor surfaceDesc = {};
     surfaceDesc.nextInChain = &canvasDesc;
-    wgpu::Surface surface = instance.CreateSurface(&surfaceDesc) ;
+    wgpu::Surface surface = instance.CreateSurface(&surfaceDesc);
 #else
-    wgpu::Surface surface = ImGui_ImplSDL3_CreateWGPUSurface(instance.Get(), (SDL_Window*)window);
+    wgpu::Surface surface = ImGui_ImplSDL3_CreateWGPUSurface(instance.Get(), (SDL_Window *)window);
 #endif
     if (!surface)
         return false;
 
     // Moving Dawn objects into WGPU handles
     wgpu_instance = instance.MoveToCHandle();
-    wgpu_surface  = surface.MoveToCHandle();
+    wgpu_surface = surface.MoveToCHandle();
 
     WGPUSurfaceCapabilities surface_capabilities = {};
     wgpuSurfaceGetCapabilities(wgpu_surface, adapter.Get(), &surface_capabilities);
@@ -464,15 +477,15 @@ static bool InitWGPU(void* window)
 
     WGPUSurfaceDescriptorFromCanvasHTMLSelector html_surface_desc = {};
     html_surface_desc.chain.sType = WGPUSType_SurfaceDescriptorFromCanvasHTMLSelector;
-    html_surface_desc.selector    = "#canvas";
+    html_surface_desc.selector = "#canvas";
 
     WGPUSurfaceDescriptor surface_desc = {};
-    surface_desc.nextInChain   = &html_surface_desc.chain;
+    surface_desc.nextInChain = &html_surface_desc.chain;
 
     // Create the surface.
-    wgpu_surface  = wgpuInstanceCreateSurface(wgpu_instance, &surface_desc);
+    wgpu_surface = wgpuInstanceCreateSurface(wgpu_instance, &surface_desc);
     preferred_fmt = wgpuSurfaceGetPreferredFormat(wgpu_surface, {} /* adapter */);
-#else // __EMSCRIPTEN__
+#else  // __EMSCRIPTEN__
     wgpuSetLogCallback(ImGui_ImplWGPU_WGPU_LogCallback_Helper, NULL);
     wgpuSetLogLevel(WGPULogLevel_Warn);
 
@@ -480,7 +493,7 @@ static bool InitWGPU(void* window)
     wgpu_device = GetDevice(adapter);
 
     // Create the surface.
-    wgpu_surface = ImGui_ImplSDL3_CreateWGPUSurface(wgpu_instance, (SDL_Window*)window);
+    wgpu_surface = ImGui_ImplSDL3_CreateWGPUSurface(wgpu_instance, (SDL_Window *)window);
     if (!wgpu_surface)
         return false;
 
@@ -492,12 +505,12 @@ static bool InitWGPU(void* window)
 #endif // IMGUI_IMPL_WEBGPU_BACKEND_WGPU
 
     wgpu_surface_configuration.presentMode = WGPUPresentMode_Fifo;
-    wgpu_surface_configuration.alphaMode   = WGPUCompositeAlphaMode_Auto;
-    wgpu_surface_configuration.usage       = WGPUTextureUsage_RenderAttachment;
-    wgpu_surface_configuration.width       = wgpu_surface_width;
-    wgpu_surface_configuration.height      = wgpu_surface_height;
-    wgpu_surface_configuration.device      = wgpu_device;
-    wgpu_surface_configuration.format      = preferred_fmt;
+    wgpu_surface_configuration.alphaMode = WGPUCompositeAlphaMode_Auto;
+    wgpu_surface_configuration.usage = WGPUTextureUsage_RenderAttachment;
+    wgpu_surface_configuration.width = wgpu_surface_width;
+    wgpu_surface_configuration.height = wgpu_surface_height;
+    wgpu_surface_configuration.device = wgpu_device;
+    wgpu_surface_configuration.format = preferred_fmt;
 
     wgpuSurfaceConfigure(wgpu_surface, &wgpu_surface_configuration);
     wgpu_queue = wgpuDeviceGetQueue(wgpu_device);

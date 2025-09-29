@@ -31,7 +31,7 @@
 #  3. cmake --build build
 #  4. emrun build/index.html
 
-cmake_minimum_required(VERSION 3.10.2)
+cmake_minimum_required(VERSION 3.14)
 project(imgui_example_sdl3_wgpu C CXX)
 
 set(PROJECT_NAME example_sdl3_wgpu)
@@ -46,6 +46,16 @@ set(CMAKE_CXX_STANDARD 17) # Dawn requires C++17
 set(IMGUI_DIR ./imgui)
 # emscripten
 set(EMSCRIPTEN_DIR ${CMAKE_CURRENT_SOURCE_DIR}/emscripten)
+
+include(FetchContent)
+
+FetchContent_Declare(
+  flecs
+  GIT_REPOSITORY https://github.com/SanderMertens/flecs.git
+  GIT_TAG v3.2.9
+)
+
+FetchContent_MakeAvailable(flecs)
 
 # ImGui example commons source files
 set(IMGUI_SOURCE_FILES
@@ -148,6 +158,8 @@ endif()
 
 add_executable(${PROJECT_NAME} ${IMGUI_SOURCE_FILES})
 
+target_link_libraries(${PROJECT_NAME} PUBLIC flecs::flecs)
+
 target_include_directories(${PROJECT_NAME} PUBLIC
   ${IMGUI_DIR}
   ${IMGUI_DIR}/backends
@@ -188,13 +200,17 @@ else()
   message(STATUS "Using ${IMGUI_EMSCRIPTEN_WEBGPU_FLAG} WebGPU implementation")
 
 
-  target_compile_options(${PROJECT_NAME} PUBLIC "-sUSE_SDL=3" )
+  # target_compile_options(${PROJECT_NAME} PUBLIC "-sUSE_SDL=3" )
   target_link_options(${PROJECT_NAME} PRIVATE
     "${IMGUI_EMSCRIPTEN_WEBGPU_FLAG}"
     "-sUSE_SDL=3"  # There is currently no official support internally at emscripten
     "-sWASM=1"
     "-sASYNCIFY=1"
     "-sALLOW_MEMORY_GROWTH=1"
+    "-sSTACK_SIZE=1mb"
+    "-sEXPORTED_RUNTIME_METHODS=cwrap"
+    # "-sMODULARIZE=1"
+    "-sEXPORT_NAME=\"my_app\""
     "-sNO_EXIT_RUNTIME=0"
     "-sASSERTIONS=1"
     "-sDISABLE_EXCEPTION_CATCHING=1"
